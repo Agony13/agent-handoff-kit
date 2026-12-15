@@ -1,5 +1,9 @@
 # Agent Handoff Kit
 
+[![PyPI](https://img.shields.io/pypi/v/agent-handoff-tools.svg)](https://pypi.org/project/agent-handoff-tools/) [![Python](https://img.shields.io/pypi/pyversions/agent-handoff-tools.svg)](https://pypi.org/project/agent-handoff-tools/) [![CI](https://github.com/Agony13/agent-handoff-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/Agony13/agent-handoff-kit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+![agent-handoff-kit scan / redact / diff demo](docs/assets/terminal-demo.png)
+
 **Scan, redact, diff and convert agent memory / handoff files — zero dependencies.**
 
 **扫描、脱敏、冲突检测、格式互转 Agent 记忆/交接文件——零依赖。**
