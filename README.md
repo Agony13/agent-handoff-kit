@@ -29,7 +29,7 @@ these three jobs.
 ### Install
 
 ```bash
-pip install agent-handoff-kit   # or run from source:
+pip install agent-handoff-tools   # or run from source:
 PYTHONPATH=src python -m agent_handoff_kit --help
 ```
 
@@ -91,7 +91,7 @@ Agent Handoff Kit 就是干这三件事的零依赖 Python CLI。
 ### 安装
 
 ```bash
-pip install agent-handoff-kit   # 或源码运行：
+pip install agent-handoff-tools   # 或源码运行：
 PYTHONPATH=src python -m agent_handoff_kit --help
 ```
 
@@ -131,3 +131,11 @@ agent-handoff-kit config app.yaml --from yaml --to toml
 ### 许可证
 
 MIT，见 [LICENSE](LICENSE)。欢迎贡献，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## How this differs / 与同类工具的区别
+
+Memory stores (e.g. Memorix) keep agent memory in a database; orchestrators (e.g. agent-orchestrator) schedule and coordinate multiple agents; handoff protocols (e.g. handoffkit) define structured state transfer between agents.
+
+agent-handoff-kit does none of those. It works on the plain files agents already exchange — memory notes, handoff summaries, config files — and does three things only: scan them for secrets and PII, redact a safe copy, diff two versions for conflicting facts, and convert between Markdown / JSON / plain-text handoff formats (plus JSON/YAML/TOML config conversion). Zero dependencies, fully offline, files in and files out.
+
+记忆存储类工具（如 Memorix）把 Agent 记忆放进数据库；编排类工具（如 agent-orchestrator）负责调度多个 Agent；交接协议类（如 handoffkit）定义结构化状态传递格式。agent-handoff-kit 三者都不做，只处理 Agent 之间已经在交换的纯文件，做脱敏扫描、冲突检测、格式互转。零依赖、完全离线、文件进文件出。只宣称已实测的检测器与格式，不夸大兼容性。
