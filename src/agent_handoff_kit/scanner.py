@@ -27,6 +27,17 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    (
+        "btc_address",
+        re.compile(
+            r"(?<![A-Za-z0-9])(?:"
+            r"[13](?![0-9a-f]{25,34}(?![A-Za-z0-9]))[1-9A-HJ-NP-Za-km-z]{25,34}"
+            r"|bc1[ac-hj-np-z02-9]{25,87}"
+            r"|BC1[AC-HJ-NP-Z02-9]{25,87}"
+            r")(?![A-Za-z0-9])"
+        ),
+    ),
+    ("eth_address", re.compile(r"(?<![A-Za-z0-9])0x[0-9a-fA-F]{40}(?![A-Za-z0-9])")),
     ("cn_mobile", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
     ("ipv4", re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
     ("cn_id_card", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),

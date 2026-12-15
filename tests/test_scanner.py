@@ -37,6 +37,34 @@ class TestScanner(unittest.TestCase):
         for f in scan_text(SAMPLE):
             self.assertNotEqual(f.masked(), f.match)
 
+    def test_detects_and_redacts_crypto_wallet_addresses(self):
+        text = (
+            "btc legacy: 1FakeBtcTestAddr11111111111111111\n"
+            "btc p2sh: 3FakeP2shTestAddr1111111111111111\n"
+            "btc bech32: bc1qfaketestaddr00000000000000000000000000\n"
+            "eth: 0x1234567890abcdef1234567890ABCDEF12345678\n"
+        )
+        findings = scan_text(text)
+        kinds = [f.kind for f in findings]
+        self.assertEqual(kinds, ["btc_address", "btc_address", "btc_address", "eth_address"])
+        for f in findings:
+            self.assertNotEqual(f.masked(), f.match)
+
+        redacted, _ = redact_text(text)
+        self.assertIn("[REDACTED:btc_address]", redacted)
+        self.assertIn("[REDACTED:eth_address]", redacted)
+        self.assertNotIn("0x1234567890abcdef", redacted)
+        self.assertNotIn("bc1qfaketestaddr", redacted)
+        self.assertEqual(scan_text(redacted), [])
+
+    def test_crypto_false_positives_are_ignored(self):
+        benign = (
+            "plain hex: 1234567890abcdef1234567890abcdef12345678\n"
+            "tx hash: 0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef\n"
+            "md5 prefix 1: 1f8e7d6c5b4a39281716151413121110\n"
+        )
+        self.assertEqual(scan_text(benign), [])
+
 
 if __name__ == "__main__":
     unittest.main()
