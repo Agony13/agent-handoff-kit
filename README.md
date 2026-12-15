@@ -143,3 +143,8 @@ Memory stores (e.g. Memorix) keep agent memory in a database; orchestrators (e.g
 agent-handoff-kit does none of those. It works on the plain files agents already exchange — memory notes, handoff summaries, config files — and does three things only: scan them for secrets and PII, redact a safe copy, diff two versions for conflicting facts, and convert between Markdown / JSON / plain-text handoff formats (plus JSON/YAML/TOML config conversion). Zero dependencies, fully offline, files in and files out.
 
 记忆存储类工具（如 Memorix）把 Agent 记忆放进数据库；编排类工具（如 agent-orchestrator）负责调度多个 Agent；交接协议类（如 handoffkit）定义结构化状态传递格式。agent-handoff-kit 三者都不做，只处理 Agent 之间已经在交换的纯文件，做脱敏扫描、冲突检测、格式互转。零依赖、完全离线、文件进文件出。只宣称已实测的检测器与格式，不夸大兼容性。
+
+
+## Acknowledgments
+
+Thanks to the [LINUX DO](https://linux.do) community.
