@@ -64,6 +64,43 @@ JWTs, `api_key = …` style assignments, emails, mainland-China mobile
 numbers, IPv4 addresses and ID-card numbers. Findings include line/column
 and a masked preview — the full secret is never printed.
 
+### Pre-commit hook
+
+Scan staged memory and handoff files before a commit lands so secrets fail locally.
+Assumes `agent-handoff-tools` is installed (`pip install agent-handoff-tools`) and targets
+staged `MEMORY*` / `HANDOFF*` files (`.md`, `.txt`, `.json`). Notice `scan` reads one file at a
+time (or `-` from stdin), so loop over staged paths.
+
+Option A — `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: agent-handoff-kit-scan
+        name: Scan staged memory and handoff files
+        entry: sh -c 'for f in "$@"; do agent-handoff-kit scan "$f" || exit 1; done' --
+        language: system
+        files: (^|/)(MEMORY|HANDOFF|memory|handoff)[^/]*\.(md|txt|json)$
+```
+
+Option B — plain `.git/hooks/pre-commit` (`chmod +x .git/hooks/pre-commit`), scanning staged
+blob contents via `scan -`:
+
+```sh
+#!/usr/bin/env sh
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)(MEMORY|HANDOFF|memory|handoff)[^/]*\.(md|txt|json)$' || true)
+for file in $staged; do
+  git show ":$file" | agent-handoff-kit scan - || {
+    echo "Blocked commit: sensitive information found in staged $file" >&2
+    exit 1
+  }
+done
+```
+
+For an intentional emergency bypass after confirming no real secret is present, pass
+`git commit --no-verify`.
+
 ### Roadmap
 
 - More detectors (cloud keys, webhook URLs, crypto addresses)
@@ -124,6 +161,40 @@ agent-handoff-kit config app.yaml --from yaml --to toml
 `scan` 可检出：私钥、GitHub/OpenAI/AWS token、Bearer token、JWT、
 `api_key = …` 式赋值、邮箱、中国大陆手机号、IPv4 地址、身份证号。
 报告含行列号与打码预览，绝不打印完整密钥。
+
+### 提交前检查（Pre-commit Hook）
+
+在提交前自动扫描暂存区中的记忆与交接文件，发现敏感信息即阻止提交。以下示例假设已安装
+`agent-handoff-tools`（`pip install agent-handoff-tools`），默认检查 `MEMORY*` / `HANDOFF*`
+（`.md` / `.txt` / `.json`）；由于 `scan` 每次接受单个文件路径或 `-`（标准输入），需要对暂存文件逐个检查。
+
+方式 A — `.pre-commit-config.yaml`：
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: agent-handoff-kit-scan
+        name: Scan staged memory and handoff files
+        entry: sh -c 'for f in "$@"; do agent-handoff-kit scan "$f" || exit 1; done' --
+        language: system
+        files: (^|/)(MEMORY|HANDOFF|memory|handoff)[^/]*\.(md|txt|json)$
+```
+
+方式 B — 原生 `.git/hooks/pre-commit`（需 `chmod +x .git/hooks/pre-commit`），通过 `scan -` 直接检查暂存内容：
+
+```sh
+#!/usr/bin/env sh
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)(MEMORY|HANDOFF|memory|handoff)[^/]*\.(md|txt|json)$' || true)
+for file in $staged; do
+  git show ":$file" | agent-handoff-kit scan - || {
+    echo "Blocked commit: sensitive information found in staged $file" >&2
+    exit 1
+  }
+done
+```
+
+若确认无真实密钥且确需紧急跳过，可使用 `git commit --no-verify`。
 
 ### 路线图
 
