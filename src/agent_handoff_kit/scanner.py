@@ -16,6 +16,9 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----")),
     ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("slack_webhook", re.compile(r"(?i)\bhttps?://hooks\.slack\.com/services/[A-Z0-9_-]+/[A-Z0-9_-]+/[A-Z0-9_-]+(?![A-Z0-9_-])")),
+    ("discord_webhook", re.compile(r"(?i)\bhttps?://discord(?:app)?\.com/api/webhooks/\d+/[A-Z0-9_-]+(?![A-Z0-9_-])")),
+    ("feishu_webhook", re.compile(r"(?i)\bhttps?://(?:open\.feishu\.cn|open\.larksuite\.com)/open-apis/bot/v2/hook/[A-Z0-9_-]+(?![A-Z0-9_-])")),
     ("openai_key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b")),
     ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")),
@@ -27,6 +30,17 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    (
+        "btc_address",
+        re.compile(
+            r"(?<![A-Za-z0-9])(?:"
+            r"[13](?![0-9a-f]{25,34}(?![A-Za-z0-9]))[1-9A-HJ-NP-Za-km-z]{25,34}"
+            r"|bc1[ac-hj-np-z02-9]{25,87}"
+            r"|BC1[AC-HJ-NP-Z02-9]{25,87}"
+            r")(?![A-Za-z0-9])"
+        ),
+    ),
+    ("eth_address", re.compile(r"(?<![A-Za-z0-9])0x[0-9a-fA-F]{40}(?![A-Za-z0-9])")),
     ("cn_mobile", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
     ("ipv4", re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),
     ("cn_id_card", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),

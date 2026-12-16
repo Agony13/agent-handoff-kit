@@ -37,6 +37,57 @@ class TestScanner(unittest.TestCase):
         for f in scan_text(SAMPLE):
             self.assertNotEqual(f.masked(), f.match)
 
+    def test_detects_and_redacts_crypto_wallet_addresses(self):
+        text = (
+            "btc legacy: 1FakeBtcTestAddr11111111111111111\n"
+            "btc p2sh: 3FakeP2shTestAddr1111111111111111\n"
+            "btc bech32: bc1qfaketestaddr00000000000000000000000000\n"
+            "eth: 0x1234567890abcdef1234567890ABCDEF12345678\n"
+        )
+        findings = scan_text(text)
+        kinds = [f.kind for f in findings]
+        self.assertEqual(kinds, ["btc_address", "btc_address", "btc_address", "eth_address"])
+        for f in findings:
+            self.assertNotEqual(f.masked(), f.match)
+
+        redacted, _ = redact_text(text)
+        self.assertIn("[REDACTED:btc_address]", redacted)
+        self.assertIn("[REDACTED:eth_address]", redacted)
+        self.assertNotIn("0x1234567890abcdef", redacted)
+        self.assertNotIn("bc1qfaketestaddr", redacted)
+        self.assertEqual(scan_text(redacted), [])
+
+    def test_crypto_false_positives_are_ignored(self):
+        benign = (
+            "plain hex: 1234567890abcdef1234567890abcdef12345678\n"
+            "tx hash: 0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef\n"
+            "md5 prefix 1: 1f8e7d6c5b4a39281716151413121110\n"
+        )
+        self.assertEqual(scan_text(benign), [])
+
+    def test_detects_and_redacts_webhook_urls(self):
+        urls = (
+            "https://hooks.slack.com/services/T00000000/B00000000/FakeSlackToken_1234567890",
+            "https://discord.com/api/webhooks/123456789012345678/FakeDiscordToken_1234567890",
+            "https://open.feishu.cn/open-apis/bot/v2/hook/FakeFeishuToken_1234567890",
+        )
+        text = "\n".join(urls)
+        findings = scan_text(text)
+
+        self.assertEqual(
+            [finding.kind for finding in findings],
+            ["slack_webhook", "discord_webhook", "feishu_webhook"],
+        )
+        for finding, url in zip(findings, urls):
+            self.assertEqual(finding.match, url)
+            self.assertNotIn(url, finding.masked())
+            self.assertNotEqual(finding.masked(), finding.match)
+
+        redacted, _ = redact_text(text)
+        for url in urls:
+            self.assertNotIn(url, redacted)
+        self.assertEqual(scan_text(redacted), [])
+
 
 if __name__ == "__main__":
     unittest.main()
