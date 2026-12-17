@@ -65,6 +65,29 @@ class TestScanner(unittest.TestCase):
         )
         self.assertEqual(scan_text(benign), [])
 
+    def test_detects_and_redacts_webhook_urls(self):
+        urls = (
+            "https://hooks.slack.com/services/T00000000/B00000000/FakeSlackToken_1234567890",
+            "https://discord.com/api/webhooks/123456789012345678/FakeDiscordToken_1234567890",
+            "https://open.feishu.cn/open-apis/bot/v2/hook/FakeFeishuToken_1234567890",
+        )
+        text = "\n".join(urls)
+        findings = scan_text(text)
+
+        self.assertEqual(
+            [finding.kind for finding in findings],
+            ["slack_webhook", "discord_webhook", "feishu_webhook"],
+        )
+        for finding, url in zip(findings, urls):
+            self.assertEqual(finding.match, url)
+            self.assertNotIn(url, finding.masked())
+            self.assertNotEqual(finding.masked(), finding.match)
+
+        redacted, _ = redact_text(text)
+        for url in urls:
+            self.assertNotIn(url, redacted)
+        self.assertEqual(scan_text(redacted), [])
+
 
 if __name__ == "__main__":
     unittest.main()
