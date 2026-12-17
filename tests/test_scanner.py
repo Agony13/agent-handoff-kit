@@ -57,6 +57,37 @@ class TestScanner(unittest.TestCase):
         self.assertNotIn("bc1qfaketestaddr", redacted)
         self.assertEqual(scan_text(redacted), [])
 
+    def test_detects_and_redacts_nano_addresses(self):
+        # Fictional keys: all-zero and 0x11 * 32; checksums computed with hashlib.blake2b.
+        zero = "nano_1111111111111111111111111111111111111111111111111111hifc8npp"
+        legacy = "xrb_16aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46ajbtsyew7c"
+        text = f"pay to: {zero}\nold wallet ({legacy})\n"
+        findings = scan_text(text)
+        self.assertEqual([f.kind for f in findings], ["nano_address", "nano_address"])
+        self.assertEqual([f.line for f in findings], [1, 2])
+        self.assertEqual(findings[0].column, len("pay to: ") + 1)
+        for f in findings:
+            self.assertNotEqual(f.masked(), f.match)
+
+        redacted, _ = redact_text(text)
+        self.assertEqual(
+            redacted,
+            "pay to: [REDACTED:nano_address]\nold wallet ([REDACTED:nano_address])\n",
+        )
+        self.assertEqual(scan_text(redacted), [])
+
+    def test_nano_look_alikes_are_ignored(self):
+        body = "16aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46aj46ajbtsyew7c"
+        benign = (
+            f"short: nano_{body[:-1]}\n"  # 59 characters
+            f"long: nano_{body}1\n"  # 61 characters
+            f"no 0/2/l/v: nano_{body[:-4]}02lv\n"
+            f"first char not 1 or 3: nano_4{body[1:]}\n"
+            f"glued: mynano_{body}\n"
+            f"other prefix: ban_{body}\n"
+        )
+        self.assertEqual([f for f in scan_text(benign) if f.kind == "nano_address"], [])
+
     def test_crypto_false_positives_are_ignored(self):
         benign = (
             "plain hex: 1234567890abcdef1234567890abcdef12345678\n"
