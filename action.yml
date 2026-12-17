@@ -1,0 +1,36 @@
+name: Agent Handoff Kit Scan
+description: Scan agent memory and handoff files for leaked secrets and PII without third-party dependencies.
+inputs:
+  paths:
+    description: Space-separated file or directory paths to scan.
+    required: false
+    default: "."
+  fail-on-findings:
+    description: Fail the workflow step when sensitive findings are detected ("true" or "false").
+    required: false
+    default: "true"
+  python-version:
+    description: Python version used by actions/setup-python.
+    required: false
+    default: "3.12"
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Run agent-handoff-kit scan
+      shell: bash
+      env:
+        AHK_PATHS: ${{ inputs.paths }}
+        AHK_FAIL: ${{ inputs.fail-on-findings }}
+      run: |
+        set +e
+        # shellcheck disable=SC2086
+        PYTHONPATH="${{ github.action_path }}/src" python -m agent_handoff_kit scan $AHK_PATHS
+        status=$?
+        if [ "$AHK_FAIL" = "false" ] && [ "$status" -eq 1 ]; then
+          exit 0
+        fi
+        exit "$status"

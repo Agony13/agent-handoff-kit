@@ -128,3 +128,86 @@ def render(entries: dict[str, str], fmt: str) -> str:
                 lines.append(f"- {key}: {value}")
         return "\n".join(lines) + "\n"
     raise ValueError(f"unknown format: {fmt!r} (expected markdown, json or text)")
+
+
+def merge_entries(
+    a: dict[str, str],
+    b: dict[str, str],
+    base: dict[str, str] | None = None,
+) -> tuple[dict[str, str], list[dict[str, str]]]:
+    """Merge two parsed memory dicts (2-way or 3-way with *base*).
+
+    Returns ``(merged_entries, conflicts)``. Conflicting keys are omitted from
+    ``merged_entries`` and returned in ``conflicts`` for explicit resolution.
+    """
+    ordered_keys: list[str] = []
+    seen: set[str] = set()
+    for source in (base or {}, a, b):
+        for k in source:
+            if k not in seen:
+                seen.add(k)
+                ordered_keys.append(k)
+
+    merged: dict[str, str] = {}
+    conflicts: list[dict[str, str]] = []
+    _missing = object()
+
+    for k in ordered_keys:
+        va = a.get(k, _missing)
+        vb = b.get(k, _missing)
+        if base is None:
+            if va is _missing:
+                merged[k] = str(vb)
+            elif vb is _missing or va == vb:
+                merged[k] = str(va)
+            else:
+                conflicts.append({"key": k, "a": str(va), "b": str(vb)})
+            continue
+
+        vbase = base.get(k, _missing)
+        if va == vb:
+            if va is not _missing:
+                merged[k] = str(va)
+        elif va == vbase:
+            if vb is not _missing:
+                merged[k] = str(vb)
+        elif vb == vbase:
+            if va is not _missing:
+                merged[k] = str(va)
+        else:
+            conflicts.append({
+                "key": k,
+                "base": None if vbase is _missing else str(vbase),
+                "a": None if va is _missing else str(va),
+                "b": None if vb is _missing else str(vb),
+            })
+
+    return merged, conflicts
+
+
+def render_merged(
+    merged: dict[str, str],
+    conflicts: list[dict[str, str]],
+    label_a: str = "A",
+    label_b: str = "B",
+) -> str:
+    """Render merged memory entries and any conflict markers as Markdown."""
+    base_text = render(merged, "markdown") if merged else "# Agent memory\n"
+    if not conflicts:
+        return base_text
+    lines = [base_text.rstrip(), "", "## Conflicts", ""]
+    for c in conflicts:
+        key = c["key"]
+        lines.append(f"<<<<<<< {label_a}")
+        if c.get("a") is not None:
+            lines.append(f"- {key}: {c['a']}")
+        else:
+            lines.append(f"- {key}: <deleted>")
+        lines.append("=======")
+        if c.get("b") is not None:
+            lines.append(f"- {key}: {c['b']}")
+        else:
+            lines.append(f"- {key}: <deleted>")
+        lines.append(f">>>>>>> {label_b}")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"

@@ -40,8 +40,9 @@ PYTHONPATH=src python -m agent_handoff_kit --help
 ### Usage
 
 ```bash
-# 1. Scan a memory file for sensitive information (exit 1 if found)
+# 1. Scan files or directories recursively for sensitive information (exit 1 if found)
 agent-handoff-kit scan MEMORY.md
+agent-handoff-kit scan CLAUDE.md AGENTS.md ./memory/
 agent-handoff-kit scan MEMORY.md --json
 
 # 2. Write a redacted copy before sharing / committing
@@ -50,19 +51,34 @@ agent-handoff-kit redact MEMORY.md -o MEMORY.redacted.md
 # 3. Conflict-check two agents' memory files
 agent-handoff-kit diff agent-a/MEMORY.md agent-b/MEMORY.md
 
-# 4. Convert between Markdown memory, JSON and plain-text handoff
+# 4. Two-way or three-way merge with conflict markers (exit 1 on conflict)
+agent-handoff-kit merge agent-a/MEMORY.md agent-b/MEMORY.md --base base.md -o MEMORY.md
+
+# 5. Convert between Markdown memory, JSON and plain-text handoff
 agent-handoff-kit convert MEMORY.md --to json -o memory.json
 agent-handoff-kit convert memory.json --to markdown
 agent-handoff-kit convert MEMORY.md --to text
 
-# 5. Config files (basic subset): JSON <-> YAML <-> TOML
+# 6. Config files (basic subset): JSON <-> YAML <-> TOML
 agent-handoff-kit config app.yaml --from yaml --to toml
 ```
 
-Detected by `scan`: private keys, GitHub/OpenAI/AWS tokens, bearer tokens,
-JWTs, `api_key = …` style assignments, emails, mainland-China mobile
-numbers, IPv4 addresses and ID-card numbers. Findings include line/column
-and a masked preview — the full secret is never printed.
+Detected by `scan`: private keys, GitHub/OpenAI/Anthropic/Google/AWS/Slack tokens,
+Slack/Discord/Feishu webhook URLs, bearer tokens, JWTs, `api_key = …` style
+assignments, BTC/ETH wallet addresses, emails, mainland-China mobile numbers,
+IPv4 addresses and ID-card numbers. Findings include file/line/column and a
+masked preview — the full secret is never printed.
+
+### GitHub Action
+
+Scan memory and handoff files in pull requests with zero extra setup:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: Agony13/agent-handoff-kit@v0.2.0
+  with:
+    paths: "MEMORY.md CLAUDE.md AGENTS.md docs/"
+```
 
 ### Pre-commit hook
 
@@ -103,10 +119,11 @@ For an intentional emergency bypass after confirming no real secret is present, 
 
 ### Roadmap
 
-- More detectors (cloud keys, webhook URLs, crypto addresses)
-- Config conversion: lists, deeper nesting, comments preservation
-- Merge mode: three-way merge of memory files with conflict markers
-- Pre-commit hook / GitHub Action wrapper
+- [x] More detectors (webhook URLs, crypto addresses, Anthropic/Google/Slack tokens)
+- [x] Recursive directory `scan` & reusable GitHub Action (`action.yml`)
+- [x] Merge mode: two-way & three-way `--base` merge with conflict markers
+- [ ] More cloud provider key detectors (Azure, GCP service accounts, Stripe)
+- [ ] Config conversion: lists, deeper nesting, comments preservation
 
 ### License
 
@@ -139,8 +156,9 @@ PYTHONPATH=src python -m agent_handoff_kit --help
 ### 用法
 
 ```bash
-# 1. 扫描记忆文件中的敏感信息（有发现时退出码为 1）
+# 1. 扫描单个文件、多文件或整个目录中的敏感信息（有发现时退出码为 1）
 agent-handoff-kit scan MEMORY.md
+agent-handoff-kit scan CLAUDE.md AGENTS.md ./memory/
 agent-handoff-kit scan MEMORY.md --json
 
 # 2. 分享/提交前生成脱敏副本
@@ -149,18 +167,32 @@ agent-handoff-kit redact MEMORY.md -o MEMORY.redacted.md
 # 3. 两个 Agent 的记忆文件冲突检测
 agent-handoff-kit diff agent-a/MEMORY.md agent-b/MEMORY.md
 
-# 4. Markdown 记忆 ↔ JSON ↔ 纯文本交接摘要互转
+# 4. 二方或三方合并记忆文件并标出冲突（有冲突时退出码为 1）
+agent-handoff-kit merge agent-a/MEMORY.md agent-b/MEMORY.md --base base.md -o MEMORY.md
+
+# 5. Markdown 记忆 ↔ JSON ↔ 纯文本交接摘要互转
 agent-handoff-kit convert MEMORY.md --to json -o memory.json
 agent-handoff-kit convert memory.json --to markdown
 agent-handoff-kit convert MEMORY.md --to text
 
-# 5. 配置文件互转（基础子集）：JSON ↔ YAML ↔ TOML
+# 6. 配置文件互转（基础子集）：JSON ↔ YAML ↔ TOML
 agent-handoff-kit config app.yaml --from yaml --to toml
 ```
 
-`scan` 可检出：私钥、GitHub/OpenAI/AWS token、Bearer token、JWT、
-`api_key = …` 式赋值、邮箱、中国大陆手机号、IPv4 地址、身份证号。
-报告含行列号与打码预览，绝不打印完整密钥。
+`scan` 可检出：私钥、GitHub/OpenAI/Anthropic/Google/AWS/Slack token、
+Slack/Discord/飞书 Webhook URL、Bearer token、JWT、`api_key = …` 式赋值、
+BTC/ETH 钱包地址、邮箱、中国大陆手机号、IPv4 地址、身份证号。报告含文件/行列号与打码预览，绝不打印完整密钥。
+
+### GitHub Action
+
+直接在 CI 中拦截带密钥的记忆或交接文件，无需额外安装依赖：
+
+```yaml
+- uses: actions/checkout@v4
+- uses: Agony13/agent-handoff-kit@v0.2.0
+  with:
+    paths: "MEMORY.md CLAUDE.md AGENTS.md docs/"
+```
 
 ### 提交前检查（Pre-commit Hook）
 
@@ -198,10 +230,11 @@ done
 
 ### 路线图
 
-- 更多检测器（云厂商密钥、webhook URL、加密地址）
-- 配置互转：列表、更深嵌套、注释保留
-- 三方合并模式：记忆文件合并并标注冲突
-- pre-commit hook / GitHub Action 封装
+- [x] 更多检测器（Webhook URL、加密地址、Anthropic/Google/Slack 密钥）
+- [x] 目录递归 `scan` 与 GitHub Action（`action.yml`）
+- [x] 二方 / 三方合并模式（`merge --base` 自动合并与冲突标记）
+- [ ] 更多云厂商密钥检测（Azure、GCP Service Account、Stripe）
+- [ ] 配置互转：列表、更深嵌套、注释保留
 
 ### 许可证
 

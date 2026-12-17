@@ -1,7 +1,14 @@
 import json
 import unittest
 
-from agent_handoff_kit.memory import diff_entries, find_duplicates, parse_entries, render
+from agent_handoff_kit.memory import (
+    diff_entries,
+    find_duplicates,
+    merge_entries,
+    parse_entries,
+    render,
+    render_merged,
+)
 
 MD_A = """# Memory
 ## Project
@@ -48,6 +55,33 @@ class TestMemory(unittest.TestCase):
     def test_render_text(self):
         out = render({"name": "demo"}, "text")
         self.assertIn("name = demo", out)
+
+    def test_two_way_merge_conflict(self):
+        merged, conflicts = merge_entries(parse_entries(MD_A), parse_entries(MD_B))
+        self.assertEqual(merged["Project / name"], "demo")
+        self.assertEqual(merged["Project / owner"], "alice")
+        self.assertEqual(merged["Project / deadline"], "friday")
+        self.assertEqual([c["key"] for c in conflicts], ["Project / language"])
+        rendered = render_merged(merged, conflicts, "agent-a", "agent-b")
+        self.assertIn("<<<<<<< agent-a", rendered)
+        self.assertIn(">>>>>>> agent-b", rendered)
+
+    def test_three_way_merge_with_base(self):
+        base = {"host": "old", "port": "8000", "keep": "yes", "drop_me": "1"}
+        a = {"host": "new-a", "port": "8000", "keep": "yes"}  # modified host, deleted drop_me
+        b = {"host": "old", "port": "9000", "keep": "yes", "drop_me": "1", "added": "ok"}  # modified port, added key
+        merged, conflicts = merge_entries(a, b, base=base)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged, {"host": "new-a", "port": "9000", "keep": "yes", "added": "ok"})
+
+    def test_three_way_merge_true_conflict(self):
+        base = {"mode": "fast"}
+        a = {"mode": "safe"}
+        b = {"mode": "strict"}
+        merged, conflicts = merge_entries(a, b, base=base)
+        self.assertEqual(merged, {})
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]["base"], "fast")
 
 
 if __name__ == "__main__":

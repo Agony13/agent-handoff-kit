@@ -9,8 +9,16 @@ from pathlib import Path
 
 from . import __version__
 from .config import parse_simple, render_simple
-from .memory import diff_entries, find_duplicates, parse_entries, render
+from .memory import diff_entries, find_duplicates, merge_entries, parse_entries, render, render_merged
 from .scanner import redact_text, scan_text
+
+DEFAULT_SCAN_EXTS = {
+    ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".env", ".mdc", ".cursorrules",
+}
+DEFAULT_SCAN_FILENAMES = {"MEMORY", "HANDOFF", "CLAUDE", "AGENTS"}
+SKIP_SCAN_DIRS = {
+    ".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".tox", ".pytest_cache",
+}
 
 
 def _read(path: str) -> str:
@@ -26,17 +34,64 @@ def _write(path: str | None, text: str) -> None:
         sys.stdout.write(text)
 
 
+def _iter_scan_targets(paths: list[str], exts: set[str]) -> tuple[list[tuple[str, str]], bool]:
+    """Return ``([(label, text), ...], is_single_file_or_stdin)``."""
+    is_single_input = len(paths) == 1 and (paths[0] == "-" or Path(paths[0]).is_file())
+    targets: list[tuple[str, str]] = []
+    for raw in paths:
+        if raw == "-":
+            targets.append(("-", sys.stdin.read()))
+            continue
+        p = Path(raw)
+        if not p.exists():
+            raise FileNotFoundError(f"No such file or directory: {raw}")
+        if p.is_dir():
+            for child in sorted(p.rglob("*")):
+                if any(part in SKIP_SCAN_DIRS for part in child.relative_to(p).parts):
+                    continue
+                if not child.is_file():
+                    continue
+                if child.suffix.lower() not in exts and child.stem.upper() not in DEFAULT_SCAN_FILENAMES:
+                    continue
+                try:
+                    targets.append((str(child), child.read_text(encoding="utf-8")))
+                except UnicodeDecodeError:
+                    continue
+        else:
+            try:
+                targets.append((str(p), p.read_text(encoding="utf-8")))
+            except UnicodeDecodeError:
+                print(f"warning: skipped non-UTF-8 file: {p}", file=sys.stderr)
+    return targets, is_single_input
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
-    findings = scan_text(_read(args.file))
+    exts = {
+        e if e.startswith(".") else f".{e}"
+        for e in (part.strip().lower() for part in args.ext.split(","))
+        if e
+    }
+    targets, is_single_input = _iter_scan_targets(args.files, exts)
+    all_findings: list[tuple[str, object]] = []
+    for label, text in targets:
+        for f in scan_text(text):
+            all_findings.append((label, f))
+
     if args.json:
-        print(json.dumps([f.to_dict() for f in findings], ensure_ascii=False, indent=2))
-    elif not findings:
+        payload = []
+        for label, f in all_findings:
+            item = f.to_dict()
+            if not is_single_input:
+                item["file"] = label
+            payload.append(item)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif not all_findings:
         print("clean: no sensitive information found")
     else:
-        for f in findings:
-            print(f"{args.file}:{f.line}:{f.column}  {f.kind}  {f.masked()}")
-        print(f"\n{len(findings)} finding(s). Run `redact` before sharing this file.")
-    return 1 if findings else 0
+        for label, f in all_findings:
+            print(f"{label}:{f.line}:{f.column}  {f.kind}  {f.masked()}")
+        print(f"\n{len(all_findings)} finding(s). Run `redact` before sharing this file.")
+    return 1 if all_findings else 0
 
 
 def cmd_redact(args: argparse.Namespace) -> int:
@@ -83,6 +138,19 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_merge(args: argparse.Namespace) -> int:
+    entries_a = parse_entries(_read(args.file_a))
+    entries_b = parse_entries(_read(args.file_b))
+    entries_base = parse_entries(_read(args.base)) if args.base else None
+    merged, conflicts = merge_entries(entries_a, entries_b, base=entries_base)
+    if args.json:
+        output_text = json.dumps({"merged": merged, "conflicts": conflicts}, ensure_ascii=False, indent=2) + "\n"
+    else:
+        output_text = render_merged(merged, conflicts, label_a=args.file_a, label_b=args.file_b)
+    _write(args.output, output_text)
+    return 1 if conflicts else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="agent-handoff-kit",
@@ -91,8 +159,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    s = sub.add_parser("scan", help="report sensitive information in a file")
-    s.add_argument("file", help="file path, or - for stdin")
+    s = sub.add_parser("scan", help="report sensitive information in file(s) or directory")
+    s.add_argument("files", nargs="+", help="file or directory path(s), or - for stdin")
+    s.add_argument(
+        "--ext",
+        default=",".join(sorted(DEFAULT_SCAN_EXTS)),
+        help="comma-separated extensions scanned inside directories",
+    )
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(func=cmd_scan)
 
@@ -106,6 +179,14 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("file_b")
     d.add_argument("--json", action="store_true")
     d.set_defaults(func=cmd_diff)
+
+    m = sub.add_parser("merge", help="2-way or 3-way merge of memory/handoff files")
+    m.add_argument("file_a")
+    m.add_argument("file_b")
+    m.add_argument("--base", help="optional common ancestor file for 3-way merge")
+    m.add_argument("-o", "--output", help="output path (default: stdout)")
+    m.add_argument("--json", action="store_true", help="machine-readable output")
+    m.set_defaults(func=cmd_merge)
 
     c = sub.add_parser("convert", help="convert markdown <-> json <-> text")
     c.add_argument("file")

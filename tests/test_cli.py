@@ -1,4 +1,5 @@
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -47,6 +48,39 @@ class TestCli(unittest.TestCase):
         code, out, _ = run(["convert", a, "--to", "json"])
         self.assertEqual(code, 0)
         self.assertIn('"lang": "python"', out)
+
+    def test_scan_directory_and_multi_file_json(self):
+        sub = self.dir / "notes"
+        sub.mkdir()
+        git_dir = self.dir / ".git"
+        git_dir.mkdir()
+        (git_dir / "MEMORY.md").write_text("- mail: ignored@example.com\n", encoding="utf-8")
+        (sub / "MEMORY.md").write_text("- mail: sub@example.com\n", encoding="utf-8")
+        clean = self.write("clean.md", "- ok: true\n")
+
+        code, out, _ = run(["scan", str(self.dir), clean, "--json"])
+        self.assertEqual(code, 1)
+        data = json.loads(out)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["kind"], "email")
+        self.assertIn("file", data[0])
+        self.assertNotIn(".git", data[0]["file"])
+
+    def test_merge_cli_clean_and_conflict(self):
+        base = self.write("base.md", "- lang: python\n- host: a\n")
+        a = self.write("a.md", "- lang: rust\n- host: a\n")
+        b = self.write("b.md", "- lang: python\n- host: b\n")
+        out_path = str(self.dir / "merged.md")
+        code, _, _ = run(["merge", a, b, "--base", base, "-o", out_path])
+        self.assertEqual(code, 0)
+        merged_txt = Path(out_path).read_text(encoding="utf-8")
+        self.assertIn("- lang: rust", merged_txt)
+        self.assertIn("- host: b", merged_txt)
+
+        c = self.write("c.md", "- lang: go\n- host: b\n")
+        code_conflict, out_conflict, _ = run(["merge", a, c, "--base", base])
+        self.assertEqual(code_conflict, 1)
+        self.assertIn("<<<<<<<", out_conflict)
 
 
 if __name__ == "__main__":

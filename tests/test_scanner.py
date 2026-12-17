@@ -88,6 +88,23 @@ class TestScanner(unittest.TestCase):
             self.assertNotIn(url, redacted)
         self.assertEqual(scan_text(redacted), [])
 
+    def test_detects_and_redacts_anthropic_google_and_slack_tokens(self):
+        tokens = (
+            "anthropic: " + "sk-ant-api03-" + "FAKEFAKEFAKEFAKEFAKE1234",
+            "google: " + "AIza" + "SyFAKEFAKEFAKEFAKEFAKEFAKEFAKE12345",
+            "slack: " + "-".join(["xoxb", "0000000000", "0000000000", "FakeSlackBotToken12345"]),
+        )
+        text = "\n".join(tokens)
+        findings = scan_text(text)
+        self.assertEqual(
+            [f.kind for f in findings],
+            ["anthropic_key", "google_api_key", "slack_token"],
+        )
+        for f in findings:
+            self.assertNotEqual(f.masked(), f.match)
+        redacted, _ = redact_text(text)
+        self.assertEqual(scan_text(redacted), [])
+
 
 if __name__ == "__main__":
     unittest.main()
