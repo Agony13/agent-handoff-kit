@@ -26,6 +26,14 @@ class TestConfig(unittest.TestCase):
         self.assertIn("[server]", toml)
         self.assertEqual(parse_simple(toml, "toml"), data)
 
+    def test_yaml_top_level_key_after_section(self):
+        data = parse_simple("server:\n  host: localhost\nname: demo\n", "yaml")
+        self.assertEqual(data, {"server": {"host": "localhost"}, "name": "demo"})
+
+    def test_toml_key_after_section_stays_in_section(self):
+        data = parse_simple("[server]\nhost = \"localhost\"\nport = 8080\n", "toml")
+        self.assertEqual(data, {"server": {"host": "localhost", "port": 8080}})
+
     def test_bad_line_raises(self):
         with self.assertRaises(ValueError):
             parse_simple("not a config line\n", "yaml")
