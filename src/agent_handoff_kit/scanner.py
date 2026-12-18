@@ -37,6 +37,12 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    # Nano (XNO): "nano_" or legacy "xrb_", then 60 characters of Nano's
+    # base32 alphabet (no 0, 2, l or v); the first one is always 1 or 3.
+    (
+        "nano_address",
+        re.compile(r"(?<![A-Za-z0-9_])(?:nano|xrb)_[13][13-9a-km-uw-z]{59}(?![A-Za-z0-9_])"),
+    ),
     (
         "btc_address",
         re.compile(

@@ -65,7 +65,7 @@ agent-handoff-kit config app.yaml --from yaml --to toml
 
 Detected by `scan`: private keys, GitHub/OpenAI/Anthropic/Google/AWS/Slack tokens,
 Slack/Discord/Feishu webhook URLs, bearer tokens, JWTs, `api_key = …` style
-assignments, BTC/ETH wallet addresses, emails, mainland-China mobile numbers,
+assignments, BTC/ETH/Nano (XNO) wallet addresses, emails, mainland-China mobile numbers,
 IPv4 addresses and ID-card numbers. Findings include file/line/column and a
 masked preview — the full secret is never printed.
 
@@ -181,7 +181,7 @@ agent-handoff-kit config app.yaml --from yaml --to toml
 
 `scan` 可检出：私钥、GitHub/OpenAI/Anthropic/Google/AWS/Slack token、
 Slack/Discord/飞书 Webhook URL、Bearer token、JWT、`api_key = …` 式赋值、
-BTC/ETH 钱包地址、邮箱、中国大陆手机号、IPv4 地址、身份证号。报告含文件/行列号与打码预览，绝不打印完整密钥。
+BTC/ETH/Nano (XNO) 钱包地址、邮箱、中国大陆手机号、IPv4 地址、身份证号。报告含文件/行列号与打码预览，绝不打印完整密钥。
 
 ### GitHub Action
 

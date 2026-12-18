@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Nano (XNO) wallet addresses (`nano_address`): `nano_` and legacy `xrb_` forms.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
