@@ -32,7 +32,9 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "secret_assignment",
         re.compile(
-            r"(?i)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|pwd)\b"
+            # No \b before the key name: "_" is a word character, so \b
+            # would skip prefixed names like DB_PASSWORD or OPENAI_API_KEY.
+            r"(?i)(?<![A-Za-z0-9])(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|pwd)\b"
             r"\s*[:=]\s*['\"]?(?!\[REDACTED:)[^\s'\"]{6,}"
         ),
     ),
