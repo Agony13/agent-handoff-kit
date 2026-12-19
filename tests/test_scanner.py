@@ -136,6 +136,26 @@ class TestScanner(unittest.TestCase):
         redacted, _ = redact_text(text)
         self.assertEqual(scan_text(redacted), [])
 
+    def test_secret_assignment_with_prefixed_key_names(self):
+        text = (
+            "DB_PASSWORD=hunter2hunter2\n"
+            "OPENAI_API_KEY=notarealkey123456\n"
+            "CLIENT_SECRET: s3cr3t-value-xyz\n"
+            "GITHUB_AUTH_TOKEN=abcdef123456\n"
+        )
+        findings = scan_text(text)
+        self.assertEqual([f.kind for f in findings], ["secret_assignment"] * 4)
+        self.assertEqual([f.line for f in findings], [1, 2, 3, 4])
+        self.assertEqual([f.column for f in findings], [4, 8, 8, 8])
+        redacted, _ = redact_text(text)
+        for value in ("hunter2hunter2", "notarealkey123456", "s3cr3t-value-xyz", "abcdef123456"):
+            self.assertNotIn(value, redacted)
+        self.assertEqual(scan_text(redacted), [])
+
+    def test_secret_assignment_ignores_glued_key_names(self):
+        benign = "mysecret=abcdefgh\npassword_hash=abcdefghij\n"
+        self.assertEqual(scan_text(benign), [])
+
 
 if __name__ == "__main__":
     unittest.main()
