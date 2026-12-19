@@ -50,7 +50,9 @@ def parse_simple(text: str, fmt: str) -> dict:
         indented = line[:1] in (" ", "\t")
         if fmt == "yaml" and value == "" and not indented:
             current = out.setdefault(key, {})
-        elif indented or current is not None:
+        # A TOML [section] runs until the next header, but a YAML mapping ends
+        # at the first unindented key.
+        elif indented or (fmt == "toml" and current is not None):
             if current is None:
                 raise ValueError(f"line {lineno}: nested key without a section")
             current[key] = _scalar(value)
